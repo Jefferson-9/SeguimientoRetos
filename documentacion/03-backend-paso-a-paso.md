@@ -302,7 +302,7 @@ DATABASES = {
         'USER': variable('DB_USER'),
         'PASSWORD': variable('DB_PASSWORD'),
         'HOST': variable('DB_HOST', '127.0.0.1'),
-        'PORT': variable('DB_PORT', '3309'),
+        'PORT': variable('DB_PORT', '3307'),
         'OPTIONS': {
             'charset': 'utf8mb4',
             'init_command': "SET sql_mode='STRICT_TRANS_TABLES'",
@@ -453,7 +453,7 @@ Select-String -Path 'C:\ProgramData\MySQL\MySQL Server 8.4\my.ini' -Pattern '^po
 Usa en `-Port` el mismo número que tiene `DB_PORT`:
 
 ```powershell
-Test-NetConnection 127.0.0.1 -Port 3309 | Select-Object TcpTestSucceeded
+Test-NetConnection 127.0.0.1 -Port 3307 | Select-Object TcpTestSucceeded
 python manage.py check --database default
 ```
 
@@ -596,7 +596,7 @@ Cada vez que cambies `models.py`, repite `makemigrations` y `migrate`. Las migra
 
 ```powershell
 $env:Path = "C:\Program Files\MySQL\MySQL Server 8.4\bin;" + $env:Path
-mysql -h 127.0.0.1 -P 3309 -u retos_app -p seguimiento_retos -e "SHOW TABLES; DESCRIBE retos_reto;"
+mysql -h 127.0.0.1 -P 3307 -u retos_app -p seguimiento_retos -e "SHOW TABLES; DESCRIBE retos_reto;"
 ```
 
 Resultado esperado: entre las tablas aparecen `retos_reto` y `retos_avance`, además de las tablas `auth_*` y `django_*`. Django nombra las tablas como `aplicación_modelo`.
@@ -899,7 +899,7 @@ Resultado esperado: la misma lista JSON que ves en la PC, y en la terminal de `r
 
 **Importante:** `10.0.2.2` solo existe dentro del emulador; es su forma de llegar a la PC. Si escribes `http://10.0.2.2:8000/...` en el navegador de la PC (Chrome, Edge o el navegador de VS Code), la página se queda cargando y termina con `ERR_CONNECTION_TIMED_OUT`. En la PC usa siempre `http://127.0.0.1:8000/`.
 
-#### Si el Chrome del emulador no carga `10.0.2.2:8000`
+#### Si el Chrome del emulador no carga `10.0.2.2:8000`|        
 
 | Síntoma | Causa | Solución |
 | --- | --- | --- |
@@ -921,8 +921,11 @@ La conexión de la app Ionic/Angular con esta API (servicio HTTP, CORS y tráfic
 `python manage.py test` crea una base temporal `test_seguimiento_retos` y la borra al terminar. El usuario `retos_app` solo tiene permisos sobre `seguimiento_retos`, así que primero hay que darle permiso sobre la base de pruebas. Entra como `root`:
 
 ```powershell
-mysql -h 127.0.0.1 -P 3307 -u root -p
+$env:Path = "C:\Program Files\MySQL\MySQL Server 8.4\bin;" + $env:Path
+mysql -h 127.0.0.1 -P 3309 -u root -p
 ```
+
+La primera línea añade `mysql` al PATH solo en esta terminal; sin ella aparece `El término "mysql" no se reconoce`. El puerto debe ser el mismo que `DB_PORT` del `.env`.
 
 ```sql
 GRANT ALL PRIVILEGES ON `test_seguimiento_retos`.* TO 'retos_app'@'127.0.0.1';
@@ -1039,7 +1042,7 @@ Para otro proyecto con la misma arquitectura (Django + Angular/Ionic + Android) 
 | --- | --- | --- |
 | Carpeta raíz | Todos los `Set-Location` | `%USERPROFILE%\proyectos\Biblioteca` |
 | Base, usuario y clave MySQL | Guía 02 (apartado 1.3) y `.env` | `biblioteca`, `biblioteca_app` |
-| Permiso de pruebas | Apartado 11.1 | ``GRANT ALL PRIVILEGES ON `test_biblioteca`.* TO 'biblioteca_app'@'127.0.0.1';`` |
+| Permiso de pruebas | Apartado 11.1 | ``GRANT ALL PRIVILEGES ON `test_seguimiento_retos`.* TO 'retos_app'@'127.0.0.1';`` |
 | Nombre de la aplicación | `startapp`, `INSTALLED_APPS` y `include('...urls')` en `config\urls.py` | `prestamos` |
 | Modelos | `models.py` | `Libro`, `Prestamo` |
 | Serializadores, vistas y rutas | `serializers.py`, `views.py`, `urls.py` de la aplicación | `LibroSerializer`, `LibroViewSet`, `router.register('libros', ...)` |

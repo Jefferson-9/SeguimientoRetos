@@ -492,6 +492,21 @@ python manage.py test retos
 
 Resultado esperado: `Ran 5 tests` y `OK`.
 
+Si aparece `Got an error creating the test database: (1044, "Access denied for user 'retos_app'@'127.0.0.1' to database 'test_seguimiento_retos'")`, falta el permiso sobre la base de pruebas (guía 03, apartado 11.1). Entra como `root`:
+
+```powershell
+$env:Path = "C:\Program Files\MySQL\MySQL Server 8.4\bin;" + $env:Path
+mysql -h 127.0.0.1 -P 3309 -u root -p
+```
+
+```sql
+GRANT ALL PRIVILEGES ON `test_seguimiento_retos`.* TO 'retos_app'@'127.0.0.1';
+SHOW GRANTS FOR 'retos_app'@'127.0.0.1';
+EXIT;
+```
+
+`SHOW GRANTS` debe listar `seguimiento_retos` y `test_seguimiento_retos`. Vuelve a ejecutar `python manage.py test retos`. Si Django pregunta si borra una base `test_seguimiento_retos` que quedó de un intento anterior, responde `yes`.
+
 ### 1.11. Probar la API de tareas
 
 ```powershell
@@ -583,7 +598,7 @@ Get-ChildItem -Recurse -Name
 
 Resultado esperado: aparecen las carpetas `core` y `paginas` con los archivos vacíos, y ya no están `app.html`, `app.scss` ni `app.spec.ts`. Esos tres archivos eran de la plantilla de bienvenida de Angular: la raíz nueva lleva su plantilla dentro de `app.ts`, y la prueba antigua buscaba el texto "Hello, frontend", que deja de existir.
 
-En los apartados siguientes, **abre cada archivo en VS Code, pega el contenido indicado y guarda con `Ctrl+S`**.
+En los apartados siguientes, **abre cada archivo en VS Code, pega el contenido indicado y guarda con `Ctrl+S`**. Las rutas de los títulos (`core\...`, `paginas\...`) son relativas a `frontend\src\app`; por ejemplo, `core\api.config.ts` es `frontend\src\app\core\api.config.ts`. Para abrir un archivo rápido, pulsa `Ctrl+P` y escribe su nombre.
 
 ## 4. Configuración de la aplicación
 
@@ -644,6 +659,8 @@ export const routes: Routes = [
 ```
 
 `retos/nuevo` va antes que `retos/:id`: si no, Angular interpretaría `nuevo` como un `id`. `loadComponent` carga cada página solo cuando se visita.
+
+Es normal que VS Code subraye en rojo los cuatro `import('./paginas/...')` con `File '...page.ts' is not a module`: los archivos de `paginas\` siguen vacíos. Cada error desaparece al completar su página en el apartado 8 (8.1 a 8.4). No compiles ni ejecutes `ionic serve` hasta entonces.
 
 ### 4.3. Dirección del backend: `core\api.config.ts`
 
@@ -1864,6 +1881,20 @@ export class AlertasPage {
 
 ### 8.5. Compilar y probar
 
+Antes de compilar, amplía el límite de tamaño del paquete inicial. Angular trae por defecto un tope de 1 MB, pensado para una web sin librerías de interfaz. Ionic, sus iconos y RxJS dejan esta app en torno a 1,2 MB, así que `npm run build` falla con `bundle initial exceeded maximum budget`. En una app móvil este tamaño es normal: se instala en el teléfono y no se descarga en cada visita.
+
+Abre `frontend\angular.json` (`Ctrl+P` y escribe `angular.json`), busca `"budgets"` y cambia solo el bloque `"type": "initial"`:
+
+```json
+{
+  "type": "initial",
+  "maximumWarning": "1.5MB",
+  "maximumError": "2MB"
+},
+```
+
+Deja igual el bloque `anyComponentStyle` y guarda con `Ctrl+S`.
+
 Desde `frontend`:
 
 ```powershell
@@ -1878,12 +1909,27 @@ Resultado esperado: `Application bundle generation complete` sin errores (las ad
 
 ## 9. Probar en el navegador (web)
 
-Con el backend en ejecución en la primera terminal, en la segunda:
+La app necesita el backend en marcha. Si cerraste VS Code o la terminal desde el apartado 1.11, el servidor de Django ya no está activo. Arráncalo de nuevo en la **primera terminal**:
+
+```powershell
+Set-Location "$env:USERPROFILE\proyectos\SeguimientoRetos\backend"
+.\.venv\Scripts\Activate.ps1
+python manage.py runserver 0.0.0.0:8000
+```
+
+Comprueba que responde: abre `http://127.0.0.1:8000/api/retos/` en el navegador y verás la lista en JSON. Deja esa terminal abierta.
+
+En la **segunda terminal** (`+` en el panel de terminales):
 
 ```powershell
 Set-Location "$env:USERPROFILE\proyectos\SeguimientoRetos\frontend"
 ionic.cmd serve --project=frontend --port=8100
 ```
+
+Si la app muestra *Sin conexión con el backend*, revisa:
+
+- La primera terminal sigue mostrando `Starting development server at http://0.0.0.0:8000/` sin errores.
+- Abres la app en `http://localhost:8100`, no en `http://127.0.0.1:8100`. El backend solo acepta peticiones del origen `http://localhost:8100` (`CORS_ALLOWED_ORIGINS` en `backend\.env`).
 
 Abre `http://localhost:8100` y comprueba, en orden:
 
@@ -1924,9 +1970,70 @@ Resultado esperado: `Sync finished`. **Repite estos dos comandos cada vez que ca
    ```
 
 3. En Android Studio espera a que termine la sincronización de Gradle. Si aparece `Gradle project sync failed`, configura **Settings > Build, Execution, Deployment > Build Tools > Gradle > Gradle JDK** en el JDK 21 (guía 02, apartado 9.3) y pulsa **Try Again**.
+
+   Si al compilar aparece `getDefaultProguardFile('proguard-android.txt') is no longer supported`, la plantilla de Capacitor usa una opción que las versiones nuevas de Android Studio ya no aceptan. Abre `frontend\android\app\build.gradle` (en Android Studio: panel **Project** > `app` > `build.gradle (Module :app)`) y, en el bloque `buildTypes > release` (línea 22), cambia `proguard-android.txt` por `proguard-android-optimize.txt`:
+
+   ```groovy
+   proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+   ```
+
+   Guarda con `Ctrl+S`, pulsa **Sync Now** en la barra amarilla y vuelve a pulsar **Run**. Este cambio solo afecta a las compilaciones *release* (`minifyEnabled false`), así que no cambia nada en la app de desarrollo. `npx cap sync` no sobrescribe este archivo, así que solo se hace una vez.
 4. En la barra superior selecciona el emulador y pulsa **Run** ▶.
 
-La app se instala y se abre en el emulador. Repite las comprobaciones del apartado 9: **deben funcionar exactamente igual que en la web**, porque es el mismo código.
+La app se instala y se abre sola en el emulador, a pantalla completa y sin barra de direcciones: es una app instalada, no una página web. Abajo, en la pestaña **Run** de Android Studio, debe aparecer `Launching 'app' on ...` y `Install successfully finished`.
+
+Para volver a abrirla más tarde, en el emulador desliza hacia arriba desde la parte inferior de la pantalla de inicio. Se abre el cajón de aplicaciones: busca **Seguimiento de Retos**, con el icono predeterminado de Capacitor. Si solo ves Chrome y las apps del sistema, la app no se instaló:
+
+- Junto a ▶, el desplegable de configuración debe decir **app**. Si dice *Add Configuration* o aparece una ✕ roja, Gradle aún no ha terminado: espera a que acabe la barra de progreso inferior o pulsa **File > Sync Project with Gradle Files**.
+- El desplegable de dispositivos debe mostrar el emulador que tienes abierto, no otro. Si dice **Multiple Devices**, ▶ también queda en gris: abre ese desplegable y elige directamente el emulador (por ejemplo, *Medium Phone API 37.0*), no la opción *Select Multiple Devices*. Si dice *No Devices*, ▶ queda en gris: abre **Device Manager** (icono de teléfono en la barra derecha), pulsa ▶ junto al emulador y espera a ver la pantalla de inicio de Android.
+- Si ▶ sigue en gris tras compilar con éxito, pulsa **File > Sync Project with Gradle Files**. Comprueba también que abriste la carpeta `frontend\android` (con `npx cap open android`) y no `frontend`.
+- Revisa la pestaña **Build**: si hay un error en rojo, corrígelo antes de pulsar **Run** de nuevo.
+
+#### Si la app no arranca: instalarla con `adb`
+
+Si ▶ sigue deshabilitado o la app no aparece en el emulador (pasa con algunas versiones de Android Studio y emuladores muy recientes), instálala desde la terminal de VS Code. Antes, comprueba:
+
+- El emulador está encendido y muestra la pantalla de inicio de Android.
+- Android Studio ya compiló la app: `BUILD SUCCESSFUL` en la pestaña **Build**. Si no, usa **Build > Make Project** (este menú funciona aunque ▶ esté en gris).
+
+Ejecuta:
+
+```powershell
+$env:Path = "$env:LOCALAPPDATA\Android\Sdk\platform-tools;" + $env:Path
+Set-Location "$env:USERPROFILE\proyectos\SeguimientoRetos\frontend"
+adb devices
+adb install -r android\app\build\outputs\apk\debug\app-debug.apk
+adb shell monkey -p edu.ejemplo.seguimientoretos 1
+```
+
+Qué hace cada línea y qué debe mostrar:
+
+| Comando | Para qué sirve | Resultado esperado |
+|---|---|---|
+| `$env:Path = ...` | Añade `adb` (herramienta del SDK de Android) al PATH de esta terminal | Nada |
+| `adb devices` | Lista los emuladores conectados | `emulator-5554   device` |
+| `adb install -r ...app-debug.apk` | Instala (o reinstala, `-r`) la app compilada en el emulador | `Performing Streamed Install` y `Success` |
+| `adb shell monkey -p edu.ejemplo.seguimientoretos 1` | Abre la app instalada | `Events injected: 1` y la app se abre en el emulador |
+
+Desde ese momento, **Seguimiento de Retos** aparece en el cajón de aplicaciones del emulador y puedes abrirla desde su icono.
+
+Si `adb devices` no muestra ningún dispositivo, el emulador no está encendido: inícialo desde **Device Manager**. Si `adb shell monkey` responde `No activities found to run`, la instalación no se completó: repite `adb install -r`.
+
+**Tras cada cambio en el frontend**, el ciclo es:
+
+```powershell
+Set-Location "$env:USERPROFILE\proyectos\SeguimientoRetos\frontend"
+npm.cmd run build
+npx.cmd cap sync android
+```
+
+Después pulsa **Build > Make Project** en Android Studio y repite `adb install -r` y `adb shell monkey`.
+
+Otra opción, que compila, instala y abre en un solo paso: `npx.cmd cap run android`. Con las flechas, elige el emulador en la lista y pulsa Enter.
+
+#### Comprobar la app en el emulador
+
+Repite las comprobaciones del apartado 9: **deben funcionar exactamente igual que en la web**, porque es el mismo código.
 
 En la terminal de `runserver` deben aparecer las peticiones de la app, por ejemplo `"GET /api/retos/ HTTP/1.1" 200`.
 
@@ -1993,8 +2100,11 @@ git log --oneline -3
 | `400 La semana N ya está cerrada` | Se intentó modificar una semana pasada | Es correcto: el cierre funciona |
 | El detalle muestra "no tiene semanas" | Reto creado antes de esta guía o fuera del rango de semanas | Pulsa **Generar semanas hasta la 15**. Si responde `0 semana(s)`, la semana actual ya pasó de `SEMANA_HASTA` |
 | Android muestra la versión antigua de la app | No se recompiló | `npm run build` + `npx cap sync android` + **Run** |
+| Android Studio: ▶ **Run** en gris o la app no aparece en el emulador | Desplegable en *Multiple Devices*, emulador apagado o fallo de Android Studio con emuladores recientes | Apartado 10.2, *Si la app no arranca*: `adb install -r ...app-debug.apk` y `adb shell monkey -p edu.ejemplo.seguimientoretos 1` |
+| Android Studio: `getDefaultProguardFile('proguard-android.txt') is no longer supported` | Plantilla de Capacitor anterior al Android Gradle Plugin actual | Apartado 10.2: en `android\app\build.gradle`, línea 22, usa `proguard-android-optimize.txt` |
 | `Gradle project sync failed` / `Unsupported class file major version 69` | Gradle con Java 25 | Gradle JDK = JDK 21 (guía 02, apartados 9.1 a 9.3) |
 | El aviso rojo no aparece | No hay semanas cerradas en rojo | Simúlalo con el apartado 11 |
+| `npm run build`: `bundle initial exceeded maximum budget. Budget 1.00 MB was not met` | Límite de tamaño por defecto de Angular | Apartado 8.5: sube `maximumWarning` a `1.5MB` y `maximumError` a `2MB` en `angular.json` |
 | `ng test` falla en `app.spec.ts` buscando "Hello, frontend" | No se borró la prueba de la plantilla | Apartado 3.2: `Remove-Item app.spec.ts` |
 | La fecha de las semanas no coincide con tu calendario | `SEMESTRE_INICIO` distinto del lunes de tu semana 1 | Corrige `SEMESTRE_INICIO` en `.env`; las tareas ya creadas conservan sus fechas: bórralas desde el administrador y pulsa **Generar semanas** |
 

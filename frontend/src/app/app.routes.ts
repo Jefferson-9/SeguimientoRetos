@@ -11,6 +11,10 @@ export const routes: Routes = [
     path: 'retos/nuevo',
     loadComponent: () => import('./paginas/reto-form.page').then((m) => m.RetoFormPage),
   },
+    {
+    path: 'retos/:id/backlog',
+    loadComponent: () => import('./paginas/backlog.page').then((m) => m.BacklogPage),
+  },
   {
     path: 'retos/:id',
     loadComponent: () => import('./paginas/reto-detalle.page').then((m) => m.RetoDetallePage),

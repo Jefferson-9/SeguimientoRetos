@@ -3,7 +3,9 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, EMPTY, map, expand, reduce } from 'rxjs';
 
 import { urlApi } from './api.config';
-import { Avance, NuevoAvance, NuevoReto, Pagina, Reto, TareaSemanal } from './modelos';
+import {
+  Avance, HistoriaUsuario, NuevaHistoria, NuevoAvance, NuevoReto, Pagina, Reto, TareaSemanal,
+} from './modelos';
 
 /** Solo habla con el backend. No guarda estado: eso es tarea de SeguimientoService. */
 @Injectable({ providedIn: 'root' })
@@ -58,6 +60,30 @@ listarRetos(): Observable<Reto[]> {
 
   crearAvance(datos: NuevoAvance): Observable<Avance> {
     return this.http.post<Avance>(`${this.base}/avances/`, datos);
+  }
+
+    // --- Scrum: sprints e historias de usuario (CRUD) ---------------------------
+
+  listarSprints(retoId: number): Observable<TareaSemanal[]> {
+    const params = new HttpParams().set('reto', retoId);
+    return this.http.get<TareaSemanal[]>(`${this.base}/tareas/`, { params });
+  }
+
+  listarHistorias(retoId: number): Observable<HistoriaUsuario[]> {
+    const params = new HttpParams().set('reto', retoId);
+    return this.http.get<HistoriaUsuario[]>(`${this.base}/historias/`, { params });
+  }
+
+  crearHistoria(datos: NuevaHistoria): Observable<HistoriaUsuario> {
+    return this.http.post<HistoriaUsuario>(`${this.base}/historias/`, datos);
+  }
+
+  actualizarHistoria(id: number, cambios: Partial<NuevaHistoria>): Observable<HistoriaUsuario> {
+    return this.http.patch<HistoriaUsuario>(`${this.base}/historias/${id}/`, cambios);
+  }
+
+  eliminarHistoria(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/historias/${id}/`);
   }
 }
 

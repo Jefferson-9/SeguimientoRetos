@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Avance, Reto, TareaSemanal
+from .models import Avance, HistoriaUsuario, Reto, TareaSemanal
 
 
 class AvanceInline(admin.TabularInline):
@@ -32,3 +32,10 @@ class AvanceAdmin(admin.ModelAdmin):
 class TareaSemanalAdmin(admin.ModelAdmin):
     list_display = ('reto', 'semana', 'fecha_inicio', 'fecha_fin', 'porcentaje')
     list_filter = ('semana', 'reto')
+
+@admin.register(HistoriaUsuario)
+class HistoriaUsuarioAdmin(admin.ModelAdmin):
+    list_display = ('titulo', 'reto', 'sprint', 'puntos', 'prioridad', 'estado')
+    list_filter = ('estado', 'prioridad', 'reto')
+    list_editable = ('estado',)
+    search_fields = ('titulo', 'descripcion')

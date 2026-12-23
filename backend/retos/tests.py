@@ -6,7 +6,7 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from .models import Reto, TareaSemanal
+from .models import HistoriaUsuario, Reto, TareaSemanal
 
 HOY = timezone.localdate()
 
@@ -60,3 +60,39 @@ class TareaSemanalTests(APITestCase):
         url = reverse('tareasemanal-detail', args=[tarea.id])
         respuesta = self.client.patch(url, {'porcentaje': 100}, format='json')
         self.assertEqual(respuesta.status_code, status.HTTP_400_BAD_REQUEST)
+
+class HistoriaUsuarioCrudTests(APITestCase):
+    def setUp(self):
+        self.reto = Reto.objects.create(titulo='Producto Scrum', fecha_inicio=HOY)
+        self.sprint = TareaSemanal.objects.create(
+            reto=self.reto, semana=7, fecha_inicio=HOY, fecha_fin=HOY + timedelta(days=6)
+        )
+
+    def test_crud_completo(self):
+        lista = reverse('historiausuario-list')
+        datos = {'reto': self.reto.id, 'titulo': 'Registrar avance', 'puntos': 3}
+
+        creada = self.client.post(lista, datos, format='json')
+        self.assertEqual(creada.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(creada.data['estado'], 'POR_HACER')
+        detalle = reverse('historiausuario-detail', args=[creada.data['id']])
+
+        self.assertEqual(len(self.client.get(lista, {'reto': self.reto.id}).data), 1)
+
+        cambio = {'sprint': self.sprint.id, 'estado': 'HECHO'}
+        actualizada = self.client.patch(detalle, cambio, format='json')
+        self.assertEqual(actualizada.status_code, status.HTTP_200_OK)
+        self.assertEqual(actualizada.data['sprint_semana'], 7)
+
+        velocidad = self.client.get(reverse('reto-velocidad', args=[self.reto.id]))
+        self.assertEqual(velocidad.data, [{'semana': 7, 'puntos': 3}])
+
+        self.assertEqual(self.client.delete(detalle).status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(HistoriaUsuario.objects.exists())
+
+    def test_rechaza_sprint_de_otro_reto(self):
+        otro = Reto.objects.create(titulo='Otro producto', fecha_inicio=HOY)
+        datos = {'reto': otro.id, 'sprint': self.sprint.id, 'titulo': 'Mal asignada'}
+        respuesta = self.client.post(reverse('historiausuario-list'), datos, format='json')
+        self.assertEqual(respuesta.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('sprint', respuesta.data)

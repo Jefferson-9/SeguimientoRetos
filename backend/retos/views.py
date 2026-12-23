@@ -1,11 +1,16 @@
+from django.db.models import Sum
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from .models import Avance, Reto, TareaSemanal
+from .models import Avance, HistoriaUsuario, Reto, TareaSemanal
 from .semanas import crear_tareas_semanales
-from .serializers import AvanceSerializer, RetoSerializer, TareaSemanalSerializer
-
+from .serializers import (
+    AvanceSerializer,
+    HistoriaUsuarioSerializer,
+    RetoSerializer,
+    TareaSemanalSerializer,
+)
 
 class RetoViewSet(viewsets.ModelViewSet):
     """Listar, crear, consultar, modificar y eliminar retos."""
@@ -26,6 +31,19 @@ class RetoViewSet(viewsets.ModelViewSet):
         creadas = crear_tareas_semanales(self.get_object())
         return Response({'creadas': creadas}, status=status.HTTP_200_OK)
 
+    @action(detail=True, methods=['get'])
+    def velocidad(self, request, pk=None):
+        """Puntos de historia terminados en cada sprint (velocidad del equipo)."""
+        filas = (
+            self.get_object().historias
+            .filter(estado=HistoriaUsuario.Estado.HECHO, sprint__isnull=False)
+            .values('sprint__semana')
+            .annotate(puntos=Sum('puntos'))
+            .order_by('sprint__semana')
+        )
+        return Response([
+            {'semana': f['sprint__semana'], 'puntos': f['puntos']} for f in filas
+        ])
 
 class AvanceViewSet(viewsets.ModelViewSet):
     """Listar, crear, consultar, modificar y eliminar avances."""
@@ -49,3 +67,14 @@ class TareaSemanalViewSet(
     filterset_fields = ['reto', 'semana']
     ordering_fields = ['semana']
     pagination_class = None
+
+class HistoriaUsuarioViewSet(viewsets.ModelViewSet):
+    """Registrar, consultar, actualizar y eliminar historias de usuario."""
+
+    queryset = HistoriaUsuario.objects.select_related('reto', 'sprint')
+    serializer_class = HistoriaUsuarioSerializer
+    filterset_fields = ['reto', 'sprint', 'estado', 'prioridad']
+    search_fields = ['titulo', 'descripcion']
+    ordering_fields = ['prioridad', 'puntos', 'estado']
+    pagination_class = None
+

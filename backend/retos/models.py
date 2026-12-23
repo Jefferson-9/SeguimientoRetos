@@ -67,3 +67,61 @@ class TareaSemanal(models.Model):
 
     def __str__(self):
         return f'{self.reto} - semana {self.semana}'
+
+
+class HistoriaUsuario(models.Model):
+    """Elemento del Product Backlog. Si tiene sprint, forma parte del Sprint Backlog."""
+
+    class Estado(models.TextChoices):
+        POR_HACER = 'POR_HACER', 'Por hacer'
+        EN_PROGRESO = 'EN_PROGRESO', 'En progreso'
+        HECHO = 'HECHO', 'Hecho'
+
+    class Prioridad(models.IntegerChoices):
+        ALTA = 1, 'Alta'
+        MEDIA = 2, 'Media'
+        BAJA = 3, 'Baja'
+
+    PUNTOS = [(p, str(p)) for p in (1, 2, 3, 5, 8, 13)]
+
+    reto = models.ForeignKey(
+        Reto,
+        on_delete=models.CASCADE,
+        related_name='historias'
+    )
+
+    sprint = models.ForeignKey(
+        TareaSemanal,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='historias',
+        help_text='Semana (sprint) en la que se trabajará. Vacío = Product Backlog.',
+    )
+
+    titulo = models.CharField(max_length=150)
+    descripcion = models.TextField(blank=True, help_text='Como… quiero… para…')
+    criterios_aceptacion = models.TextField(blank=True)
+    puntos = models.PositiveSmallIntegerField(choices=PUNTOS, default=1)
+
+    prioridad = models.PositiveSmallIntegerField(
+        choices=Prioridad.choices,
+        default=Prioridad.MEDIA
+    )
+
+    estado = models.CharField(
+        max_length=12,
+        choices=Estado.choices,
+        default=Estado.POR_HACER
+    )
+
+    creado = models.DateTimeField(auto_now_add=True)
+    actualizado = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['prioridad', 'id']
+        verbose_name = 'historia de usuario'
+        verbose_name_plural = 'historias de usuario'
+
+    def __str__(self):
+        return f'{self.reto} - {self.titulo}'

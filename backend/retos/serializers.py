@@ -1,7 +1,7 @@
 from django.utils import timezone
 from rest_framework import serializers
 
-from .models import Avance, Reto, TareaSemanal
+from .models import Avance, HistoriaUsuario, Reto, TareaSemanal
 
 
 class AvanceSerializer(serializers.ModelSerializer):
@@ -56,3 +56,28 @@ class TareaSemanalSerializer(serializers.ModelSerializer):
                     f'La semana {tarea.semana} todavía no ha comenzado.'
                 )
         return datos
+
+class HistoriaUsuarioSerializer(serializers.ModelSerializer):
+    sprint_semana = serializers.SerializerMethodField()
+
+    class Meta:
+        model = HistoriaUsuario
+        fields = [
+            'id', 'reto', 'sprint', 'sprint_semana', 'titulo', 'descripcion',
+            'criterios_aceptacion', 'puntos', 'prioridad', 'estado',
+            'creado', 'actualizado',
+        ]
+        read_only_fields = ['creado', 'actualizado']
+
+    def get_sprint_semana(self, historia) -> int | None:
+        return historia.sprint.semana if historia.sprint else None
+
+    def validate(self, datos):
+        reto = datos.get('reto', getattr(self.instance, 'reto', None))
+        sprint = datos.get('sprint', getattr(self.instance, 'sprint', None))
+        if sprint is not None and reto is not None and sprint.reto_id != reto.id:
+            raise serializers.ValidationError(
+                {'sprint': 'El sprint debe pertenecer al mismo reto que la historia.'}
+            )
+        return datos
+    

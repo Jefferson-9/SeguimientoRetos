@@ -56,3 +56,37 @@ export interface Pagina<T> {
   previous: string | null;
   results: T[];
 }
+
+export type EstadoHistoria = 'POR_HACER' | 'EN_PROGRESO' | 'HECHO';
+
+/** Orden de las columnas del tablero Scrum. */
+export const ESTADOS_HISTORIA: EstadoHistoria[] = ['POR_HACER', 'EN_PROGRESO', 'HECHO'];
+
+export const ETIQUETA_HISTORIA: Record<EstadoHistoria, string> = {
+  POR_HACER: 'Por hacer',
+  EN_PROGRESO: 'En progreso',
+  HECHO: 'Hecho',
+};
+
+export const ETIQUETA_PRIORIDAD: Record<number, string> = { 1: 'Alta', 2: 'Media', 3: 'Baja' };
+
+/** Serie de Fibonacci para estimar puntos de historia. */
+export const PUNTOS_HISTORIA = [1, 2, 3, 5, 8, 13];
+
+export interface HistoriaUsuario {
+  id: number;
+  reto: number;
+  sprint: number | null; // null = Product Backlog
+  sprint_semana: number | null;
+  titulo: string;
+  descripcion: string;
+  criterios_aceptacion: string;
+  puntos: number;
+  prioridad: number;
+  estado: EstadoHistoria;
+  creado: string;
+  actualizado: string;
+}
+
+export type NuevaHistoria = Omit<HistoriaUsuario, 'id' | 'sprint_semana' | 'creado' | 'actualizado'>;
+

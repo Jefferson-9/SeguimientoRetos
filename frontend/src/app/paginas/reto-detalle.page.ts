@@ -2,7 +2,7 @@ import { AsyncPipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
   IonBackButton,
   IonBadge,
@@ -48,7 +48,8 @@ import { SeguimientoService } from '../core/seguimiento.service';
     AsyncPipe, ReactiveFormsModule, IonBackButton, IonBadge, IonButton, IonButtons, IonCard,
     IonCardContent, IonCardHeader, IonCardSubtitle, IonCardTitle, IonContent, IonHeader,
     IonInput, IonItem, IonLabel, IonList, IonNote, IonProgressBar, IonRange, IonSegment,
-    IonSegmentButton, IonText, IonTitle, IonToolbar,
+    IonSegmentButton, IonText, IonTitle, IonToolbar,    IonSegmentButton, IonText, IonTitle, 
+    IonToolbar, RouterLink,
   ],
   styles: `
     .semana-actual { --background: var(--ion-color-primary-tint); }
@@ -76,6 +77,9 @@ import { SeguimientoService } from '../core/seguimiento.service';
           @if (reto.descripcion) {
             <ion-card-content>{{ reto.descripcion }}</ion-card-content>
           }
+          <ion-button fill="clear" [routerLink]="['/retos', reto.id, 'backlog']">
+            Tablero Scrum
+          </ion-button>
         </ion-card>
       } @else {
         <ion-text color="medium"><p>Cargando reto…</p></ion-text>
